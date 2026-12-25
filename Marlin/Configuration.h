@@ -1783,7 +1783,7 @@
  *     |    [-]    |
  *     O-- FRONT --+
  */
-#define NOZZLE_TO_PROBE_OFFSET { -43.0, -7.0, -2.325 } // -1.8 ->> -1.9 goes closer to bed
+#define NOZZLE_TO_PROBE_OFFSET { -43.0, -7.0, -2.35 } // -1.8 ->> -1.9 goes closer to bed
 
 // Enable and set to use a specific tool for probing. Disable to allow any tool.
 #define PROBING_TOOL 0

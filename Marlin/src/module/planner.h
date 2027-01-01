@@ -501,6 +501,11 @@ struct PlannerHints {
                                       // False if no movement of the tool center point relative to the work piece occurs
                                       // (i.e. the tool rotates around the tool centerpoint)
   #endif
+
+  #if ENABLED(CANCEL_OBJECTS)
+    bool always_extrude = false;      // Move E even while a canceled object is being skipped
+  #endif
+
   PlannerHints(const float mm=0.0f) : millimeters(mm) {}
 };
 
@@ -525,6 +530,7 @@ class Planner {
                             block_buffer_nonbusy,   // Index of the first non busy block
                             block_buffer_tail;      // Index of the busy block, if any
     static uint16_t cleaning_buffer_counter;        // A counter to disable queuing of blocks
+    static uint8_t quick_stop_count;                // Changes on a quick stop, so a move being queued knows to end
     static bool homing_in_progress,                 // G28 is running
                 homing_aborted;                     // A quick stop interrupted G28. No more moves until it returns.
     static uint8_t delay_before_delivering;         // This counter delays delivery of blocks when queue becomes empty to allow the opportunity of merging blocks
@@ -1053,6 +1059,8 @@ class Planner {
        * @details Starts from the planner's own end position, so no other axis moves and
        *          neither leveling nor kinematics need to be applied. Backlash is
        *          unaffected (no other axis changes direction).
+       *          Not skipped in a canceled object, since these moves (e.g., filament change)
+       *          are not part of the object.
        *
        * @param de_mm     Distance to extrude (+) or retract (-) in mm of filament
        * @param fr_mm_s   (Target) speed of the move (mm/s)
@@ -1126,6 +1134,9 @@ class Planner {
       // NOTE: Hard-stops will lose steps so encoders are highly recommended if using these!
       static void quick_pause();
       static void quick_resume();
+      #if ENABLED(LASER_FEATURE)
+        static uint8_t paused_laser_power;        // Laser power to restore on resume
+      #endif
     #endif
 
     // Called when an endstop is triggered. Causes the machine to stop immediately

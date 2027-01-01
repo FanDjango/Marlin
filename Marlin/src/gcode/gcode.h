@@ -177,7 +177,7 @@
  * M150 - Set Status LED Color as R<red> U<green> B<blue> W<white> P<bright>. Values 0-255. (Requires BLINKM, RGB_LED, RGBW_LED, NEOPIXEL_LED, PCA9533, or PCA9632).
  * M154 - Auto-report position with interval of S<seconds>. (Requires AUTO_REPORT_POSITION)
  * M155 - Auto-report temperatures with interval of S<seconds>. (Requires AUTO_REPORT_TEMPERATURES)
- * M163 - Set a single proportion for a mixing extruder. (Requires MIXING_EXTRUDER)
+ * M163 - Set a single proportion for a mixing extruder. With no parameters report the mix factors and virtual tools (Requires MIXING_VTOOLS_IN_EEPROM). (Requires MIXING_EXTRUDER)
  * M164 - Commit the mix and save to a virtual tool (current, or as specified by 'S'). (Requires MIXING_EXTRUDER)
  * M165 - Set the mix for the mixing extruder (and current virtual tool) with parameters ABCDHI. (Requires MIXING_EXTRUDER and DIRECT_MIXING_IN_G1)
  * M166 - Set the Gradient Mix for the mixing extruder. (Requires GRADIENT_MIX)
@@ -210,6 +210,7 @@
  * M250 - Set LCD contrast: 'M250 C<contrast>' (0-63). (Requires LCD support)
  * M255 - Set LCD sleep time: 'M255 S<minutes>' (0-99). (Requires an LCD with brightness or sleep/wake)
  * M256 - Set LCD brightness: 'M256 B<brightness>' (0-255). (Requires an LCD with brightness control)
+ * M257 - Switch the display source: 'M257 S<0|1>' (0=Marlin, 1=HDMI). (Requires TFT_HDMI_SWITCH)
  * M260 - i2c Send Data (Requires EXPERIMENTAL_I2CBUS)
  * M261 - i2c Request Data (Requires EXPERIMENTAL_I2CBUS)
  * M265 - i2c Scanner - Scan for I2C devices. (Requires I2C_SCANNER)
@@ -911,12 +912,18 @@ private:
 
   #if ENABLED(MIXING_EXTRUDER)
     static void M163();
+    #if ENABLED(MIXING_VTOOLS_IN_EEPROM)
+      static void M163_report(const bool forReplay=true);
+    #endif
     static void M164();
     #if ENABLED(DIRECT_MIXING_IN_G1)
       static void M165();
     #endif
     #if ENABLED(GRADIENT_MIX)
       static void M166();
+      #if ENABLED(GRADIENT_MIX_IN_EEPROM)
+        static void M166_report(const bool forReplay=true);
+      #endif
     #endif
   #endif
 
@@ -1010,6 +1017,10 @@ private:
   #if HAS_LCD_BRIGHTNESS
     static void M256();
     static void M256_report(const bool forReplay=true);
+  #endif
+
+  #if ENABLED(TFT_HDMI_SWITCH)
+    static void M257();
   #endif
 
   #if ENABLED(EXPERIMENTAL_I2CBUS)

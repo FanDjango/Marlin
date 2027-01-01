@@ -67,8 +67,9 @@
 // Z MIN SOCKET used for z_max_switch  PG8
 // Z MAX SOCKET used for ____free____  PG5 // free for use
 //
-#undef Z_OTHR_PIN // Make sure this is undefined, so that is really free for use. ** IMPORTANT **
-
+//#undef Z_OTHR_PIN // Make sure this is undefined, so that is really free for use. ** IMPORTANT **
+// Needed to enable the Z_MAX switch functionality until the wiring is changed to use the correct socket.
+// Remember at some to plug the big kill switch into PG5 and undo this swap.
 
 #undef FIL_RUNOUT2_PIN
 #undef FIL_RUNOUT3_PIN

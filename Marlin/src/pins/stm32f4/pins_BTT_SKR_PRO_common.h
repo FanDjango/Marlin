@@ -70,12 +70,18 @@
 //
 // Limit Switches
 //
+// Z_STOP_PIN and Z_OTHR_PIN configuration swapped compared to default
+// Undo this once the mounted kill switch is connected to the correct Z_STOP_PIN socket.
 #define X_STOP_PIN                    X_DIAG_PIN  // X-
 #define Y_STOP_PIN                    Y_DIAG_PIN  // Y-
-#define Z_STOP_PIN                    Z_DIAG_PIN  // Z-
+//#define Z_STOP_PIN                    Z_DIAG_PIN  // Z-
+#define Z_STOP_PIN                          PG5   // E2
 #define X_OTHR_PIN                          PE15  // E0
 #define Y_OTHR_PIN                          PE10  // E1
-#define Z_OTHR_PIN                          PG5   // E2
+//#define Z_OTHR_PIN                          PG5   // E2
+#define Z_OTHR_PIN                          PG8   // Z-
+#define KILL_PIN                          PG8   // Z- endstop used as kill switch
+#define KILL_PIN_STATE HIGH
 
 //
 // Z Probe must be this pin

@@ -396,6 +396,8 @@ typedef struct SettingsDataStruct {
             delta_diagonal_rod;                         // M665 L
       abc_float_t delta_tower_angle_trim,               // M665 X Y Z
                   delta_diagonal_rod_trim;              // M665 A B C
+    #elif ENABLED(ROTARY_DELTA)
+      rotary_delta_t rotary_delta;                      // M665 H R E U L T A B C
     #elif ENABLED(POLARGRAPH)
       xy_pos_t draw_area_min, draw_area_max;            // M665 L R T B
       float polargraph_max_belt_len;                    // M665 H
@@ -440,7 +442,21 @@ typedef struct SettingsDataStruct {
   //
   // PIDTEMPBED
   //
-  raw_pid_t bedPID;                                     // M304 PID / M303 E-1 U
+  raw_pid_t bedPID;                                     // M304 PID / M303 E-1 U (zone 0)
+
+  //
+  // BED_ZONES active mask
+  //
+  #if HAS_BED_ZONES
+    uint16_t bedZoneMask;                               // M142 K / M500 / M501 / M502
+  #endif
+
+  //
+  // BED_ZONES per-zone PID (zones 0..BED_ZONES_COUNT-1)
+  //
+  #if HAS_BED_ZONES && ENABLED(PIDTEMPBED)
+    raw_pid_t bedZonePIDs[BED_ZONES_COUNT];             // M304 A<n> P I D
+  #endif
 
   //
   // PIDTEMPCHAMBER
@@ -833,6 +849,7 @@ void MarlinSettings::postprocess() {
   // Make sure delta kinematics are updated before refreshing the
   // planner position so the stepper counts will be set correctly.
   TERN_(DELTA, recalc_delta_settings());
+  TERN_(ROTARY_DELTA, recalc_rotary_delta_settings());
 
   TERN_(PIDTEMP, thermalManager.updatePID());
 
@@ -1310,6 +1327,9 @@ void MarlinSettings::postprocess() {
         EEPROM_WRITE(delta_diagonal_rod);        // 1 float
         EEPROM_WRITE(delta_tower_angle_trim);    // 3 floats
         EEPROM_WRITE(delta_diagonal_rod_trim);   // 3 floats
+      #elif ENABLED(ROTARY_DELTA)
+        _FIELD_TEST(rotary_delta);
+        EEPROM_WRITE(rotary_delta);              // 9 floats
       #elif ENABLED(POLARGRAPH)
         _FIELD_TEST(draw_area_min);
         EEPROM_WRITE(draw_area_min);             // 2 floats
@@ -1388,13 +1408,42 @@ void MarlinSettings::postprocess() {
     {
       _FIELD_TEST(bedPID);
       #if ENABLED(PIDTEMPBED)
-        const auto &pid = thermalManager.temp_bed.pid;
+        #if HAS_BED_ZONES
+          const auto &pid = thermalManager.temp_bed[0].pid;
+        #else
+          const auto &pid = thermalManager.temp_bed.pid;
+        #endif
         const raw_pid_t bed_pid = { pid.p(), pid.i(), pid.d() };
       #else
         const raw_pid_t bed_pid = { NAN, NAN, NAN };
       #endif
       EEPROM_WRITE(bed_pid);
     }
+
+    //
+    // BED_ZONES active mask
+    //
+    #if HAS_BED_ZONES
+    {
+      _FIELD_TEST(bedZoneMask);
+      EEPROM_WRITE(thermalManager.bed_zone_mask);
+    }
+    #endif
+
+    //
+    // BED_ZONES per-zone PID
+    //
+    #if HAS_BED_ZONES && ENABLED(PIDTEMPBED)
+    {
+      _FIELD_TEST(bedZonePIDs);
+      raw_pid_t zone_pids[BED_ZONES_COUNT];
+      for (uint8_t z = 0; z < BED_ZONES_COUNT; z++) {
+        const auto &pid = thermalManager.temp_bed[z].pid;
+        zone_pids[z] = { pid.p(), pid.i(), pid.d() };
+      }
+      EEPROM_WRITE(zone_pids);
+    }
+    #endif
 
     //
     // PIDTEMPCHAMBER
@@ -2474,6 +2523,9 @@ void MarlinSettings::postprocess() {
           EEPROM_READ(delta_diagonal_rod);        // 1 float
           EEPROM_READ(delta_tower_angle_trim);    // 3 floats
           EEPROM_READ(delta_diagonal_rod_trim);   // 3 floats
+        #elif ENABLED(ROTARY_DELTA)
+          _FIELD_TEST(rotary_delta);
+          EEPROM_READ(rotary_delta);              // 9 floats
         #elif ENABLED(POLARGRAPH)
           _FIELD_TEST(draw_area_min);
           EEPROM_READ(draw_area_min);             // 2 floats
@@ -2557,9 +2609,35 @@ void MarlinSettings::postprocess() {
         EEPROM_READ(pid);
         #if ENABLED(PIDTEMPBED)
           if (!validating && !isnan(pid.p))
-            thermalManager.temp_bed.pid.set(pid);
+            TERN(HAS_BED_ZONES, thermalManager.temp_bed[0], thermalManager.temp_bed).pid.set(pid);
         #endif
       }
+
+      //
+      // BED_ZONES active mask
+      //
+      #if HAS_BED_ZONES
+      {
+        uint16_t zmask;
+        _FIELD_TEST(bedZoneMask);
+        EEPROM_READ(zmask);
+        if (!validating) thermalManager.bed_zone_mask = zmask & ((1U << BED_ZONES_COUNT) - 1U);
+      }
+      #endif
+
+      //
+      // BED_ZONES per-zone PID
+      //
+      #if HAS_BED_ZONES && ENABLED(PIDTEMPBED)
+      {
+        raw_pid_t zone_pids[BED_ZONES_COUNT];
+        _FIELD_TEST(bedZonePIDs);
+        EEPROM_READ(zone_pids);
+        if (!validating)
+          for (uint8_t z = 0; z < BED_ZONES_COUNT; z++)
+            if (!isnan(zone_pids[z].p)) thermalManager.temp_bed[z].pid.set(zone_pids[z]);
+      }
+      #endif
 
       //
       // Heated Chamber PID
@@ -3857,6 +3935,14 @@ void MarlinSettings::reset() {
       delta_diagonal_rod = DELTA_DIAGONAL_ROD;
       delta_tower_angle_trim = dta;
       delta_diagonal_rod_trim = ddr;
+    #elif ENABLED(ROTARY_DELTA)
+      rotary_delta.height          = ROTARY_DELTA_HEIGHT;
+      rotary_delta.base_radius     = ROTARY_DELTA_BASE_RADIUS;
+      rotary_delta.effector_radius = ROTARY_DELTA_EFFECTOR_RADIUS;
+      rotary_delta.upper_arm       = ROTARY_DELTA_UPPER_ARM;
+      rotary_delta.lower_arm       = ROTARY_DELTA_LOWER_ARM;
+      rotary_delta.home_angle      = ROTARY_DELTA_HOME_ANGLE;
+      rotary_delta.angle_trim      = abc_float_t(ROTARY_DELTA_ANGLE_TRIM);
     #elif ENABLED(POLARGRAPH)
       draw_area_min.set(X_MIN_POS, Y_MIN_POS);
       draw_area_max.set(X_MAX_POS, Y_MAX_POS);
@@ -4350,6 +4436,7 @@ void MarlinSettings::reset() {
     // PID
     //
     TERN_(PIDTEMP,        gcode.M301_report(forReplay));
+    TERN_(HAS_BED_ZONES,  gcode.M142_report(forReplay));
     TERN_(PIDTEMPBED,     gcode.M304_report(forReplay));
     TERN_(PIDTEMPCHAMBER, gcode.M309_report(forReplay));
 

@@ -121,6 +121,40 @@ static_assert(COUNT(arm) == LOGICAL_AXES, "AXIS_RELATIVE_MODES must contain " _L
 #endif
 
 /**
+ * BED_ZONES requirements
+ */
+#if ENABLED(BED_ZONES)
+  #if !defined(BED_ZONE_HEATER_PINS)
+    #error "BED_ZONES requires BED_ZONE_HEATER_PINS to be defined."
+  #elif !defined(BED_ZONE_SENSOR_PINS)
+    #error "BED_ZONES requires BED_ZONE_SENSOR_PINS to be defined."
+  #elif ANY(DWIN_CREALITY_LCD_JYERSUI, DWIN_LCD_PROUI, SOVOL_SV06_RTS, CREALITY_RTS, HAS_DGUS_LCD_CLASSIC, DGUS_LCD_UI_RELOADED, HAS_TFT_LVGL_UI)
+    #error "BED_ZONES is not supported by the selected display."
+  #elif ENABLED(PELTIER_BED)
+    #error "BED_ZONES is not compatible with PELTIER_BED."
+  #elif !TEMP_SENSOR_BED_IS_THERMISTOR
+    #error "BED_ZONES requires a thermistor for TEMP_SENSOR_BED. (Each zone's temperature is read from a thermistor table.)"
+  #endif
+  constexpr pin_t _bed_zone_heater_pins[] = BED_ZONE_HEATER_PINS;
+  constexpr pin_t _bed_zone_sensor_pins[] = BED_ZONE_SENSOR_PINS;
+  static_assert(COUNT(_bed_zone_heater_pins) == BED_ZONES_COUNT,
+    "BED_ZONE_HEATER_PINS must have exactly BED_ZONES_COUNT entries.");
+  static_assert(COUNT(_bed_zone_sensor_pins) == BED_ZONES_COUNT,
+    "BED_ZONE_SENSOR_PINS must have exactly BED_ZONES_COUNT entries.");
+  // Zone 0 is the board's bed heater and sensor. They are driven and read by those names.
+  static_assert(_bed_zone_heater_pins[0] == HEATER_BED_PIN, "The first entry of BED_ZONE_HEATER_PINS must be HEATER_BED_PIN.");
+  static_assert(_bed_zone_sensor_pins[0] == TEMP_BED_PIN, "The first entry of BED_ZONE_SENSOR_PINS must be TEMP_BED_PIN.");
+  #if defined(BED_ZONE_MASK_COUNT) && BED_ZONE_MASK_COUNT > 0
+    #if !defined(BED_ZONE_MASKS)
+      #error "BED_ZONE_MASK_COUNT > 0 requires BED_ZONE_MASKS to be defined."
+    #endif
+    constexpr uint16_t _bed_zone_masks[] = BED_ZONE_MASKS;
+    static_assert(COUNT(_bed_zone_masks) == BED_ZONE_MASK_COUNT,
+      "BED_ZONE_MASKS must have exactly BED_ZONE_MASK_COUNT entries.");
+  #endif
+#endif
+
+/**
  * Hephestos 2 Heated Bed Kit requirements
  */
 #if ENABLED(HEPHESTOS2_HEATED_BED_KIT)
@@ -1145,6 +1179,11 @@ static_assert(COUNT(arm) == LOGICAL_AXES, "AXIS_RELATIVE_MODES must contain " _L
   #error "PID_FAN_SCALING needs at least one fan enabled."
 #endif
 
+// Fan Multiplier requires a fan
+#if ENABLED(FAN_MULTIPLIER) && !HAS_FAN
+  #error "FAN_MULTIPLIER needs at least one fan enabled."
+#endif
+
 /**
  * Limited user-controlled fans
  */
@@ -1303,6 +1342,8 @@ static_assert(NUM_SERVOS <= NUM_SERVO_PLUGS, "NUM_SERVOS (or some servo index) i
     #error "FAN_KICKSTART_TIME must be 0 with LASER_SYNCHRONOUS_M106_M107 (because the laser will always come on at FULL power)."
   #elif FAN_MIN_PWM
     #error "FAN_MIN_PWM must be 0 with LASER_SYNCHRONOUS_M106_M107 (otherwise the laser will never turn OFF)."
+  #elif ENABLED(FAN_MULTIPLIER)
+    #error "FAN_MULTIPLIER is not compatible with LASER_SYNCHRONOUS_M106_M107 (because it would also scale the laser power)."
   #endif
 #endif
 
@@ -1440,8 +1481,8 @@ static_assert(NUM_SERVOS <= NUM_SERVO_PLUGS, "NUM_SERVOS (or some servo index) i
 /**
  * Allow only one kinematic type to be defined
  */
-#if MANY(DELTA, SCARA, AXEL_TPARA, COREXY, COREXZ, COREYZ, COREYX, COREZX, COREZY, MARKFORGED_XY, MARKFORGED_YX, ARTICULATED_ROBOT_ARM, FOAMCUTTER_XYUV, POLAR)
-  #error "Please enable only one of DELTA, SCARA, AXEL_TPARA, COREXY, COREXZ, COREYZ, COREYX, COREZX, COREZY, MARKFORGED_XY, MARKFORGED_YX, ARTICULATED_ROBOT_ARM, FOAMCUTTER_XYUV, or POLAR."
+#if MANY(DELTA, ROTARY_DELTA, SCARA, AXEL_TPARA, COREXY, COREXZ, COREYZ, COREYX, COREZX, COREZY, MARKFORGED_XY, MARKFORGED_YX, ARTICULATED_ROBOT_ARM, FOAMCUTTER_XYUV, POLAR)
+  #error "Please enable only one of DELTA, ROTARY_DELTA, SCARA, AXEL_TPARA, COREXY, COREXZ, COREYZ, COREYX, COREZX, COREZY, MARKFORGED_XY, MARKFORGED_YX, ARTICULATED_ROBOT_ARM, FOAMCUTTER_XYUV, or POLAR."
 #endif
 
 /**
@@ -1468,6 +1509,43 @@ static_assert(NUM_SERVOS <= NUM_SERVO_PLUGS, "NUM_SERVOS (or some servo index) i
 #endif
 
 /**
+ * Rotary Delta requirements
+ */
+#if ENABLED(ROTARY_DELTA)
+  #if NUM_AXES != 3
+    #error "ROTARY_DELTA requires exactly three axes (X, Y, and Z)."
+  #elif ANY(X_HOME_TO_MIN, Y_HOME_TO_MIN, Z_HOME_TO_MIN)
+    #error "ROTARY_DELTA arms home upward to MAX endstops. Set [XYZ]_HOME_DIR to 1."
+  #elif ENABLED(BABYSTEPPING)
+    #error "BABYSTEPPING is not implemented for ROTARY_DELTA yet."
+  #elif HAS_HOTEND_OFFSET
+    #error "Hotend offsets (more than one hotend) are not implemented for ROTARY_DELTA yet."
+  #elif ENABLED(INDIVIDUAL_AXIS_HOMING_MENU)
+    #error "INDIVIDUAL_AXIS_HOMING_MENU is incompatible with ROTARY_DELTA kinematics."
+  #elif ANY(AUTO_BED_LEVELING_UBL, MESH_BED_LEVELING)
+    #error "ROTARY_DELTA can only use AUTO_BED_LEVELING_BILINEAR, AUTO_BED_LEVELING_LINEAR, or AUTO_BED_LEVELING_3POINT."
+  #elif ANY(X_DUAL_ENDSTOPS, Y_DUAL_ENDSTOPS, Z_MULTI_ENDSTOPS)
+    #error "X_DUAL_ENDSTOPS, Y_DUAL_ENDSTOPS, and Z_MULTI_ENDSTOPS are not compatible with ROTARY_DELTA."
+  #elif ENABLED(FT_MOTION)
+    #error "FT_MOTION is not compatible with ROTARY_DELTA kinematics."
+  #elif ENABLED(SENSORLESS_PROBING)
+    #error "SENSORLESS_PROBING is not implemented for ROTARY_DELTA."
+  #elif ENABLED(Z_PROBE_SLED)
+    #error "You cannot use Z_PROBE_SLED with ROTARY_DELTA."
+  #elif ABL_USES_GRID
+    #if ((GRID_MAX_POINTS_X) & 1) == 0 || ((GRID_MAX_POINTS_Y) & 1) == 0
+      #error "ROTARY_DELTA requires GRID_MAX_POINTS_X and GRID_MAX_POINTS_Y to be odd numbers."
+    #endif
+  #endif
+  static_assert(X_MIN_POS < 0 && Y_MIN_POS < 0 && X_MAX_POS > 0 && Y_MAX_POS > 0,
+    "ROTARY_DELTA requires the bed center at X0 Y0. Set [XY]_MIN_POS to -(PRINTABLE_RADIUS) and [XY]_MAX_POS to PRINTABLE_RADIUS.");
+  static_assert(ROTARY_DELTA_MIN_ANGLE < ROTARY_DELTA_HOME_ANGLE, "ROTARY_DELTA_MIN_ANGLE must be below ROTARY_DELTA_HOME_ANGLE.");
+  static_assert(WITHIN(ROTARY_DELTA_MIN_ANGLE, -90, 90) && WITHIN(ROTARY_DELTA_HOME_ANGLE, -90, 90), "ROTARY_DELTA arm angles must be from -90 to 90.");
+  static_assert(ROTARY_DELTA_EFFECTOR_RADIUS < ROTARY_DELTA_BASE_RADIUS + ROTARY_DELTA_UPPER_ARM, "ROTARY_DELTA_EFFECTOR_RADIUS is too large for the base radius and upper arm.");
+  static_assert(ROTARY_DELTA_LOWER_ARM > ROTARY_DELTA_UPPER_ARM, "ROTARY_DELTA_LOWER_ARM must be longer than ROTARY_DELTA_UPPER_ARM.");
+#endif
+
+/**
  * Axel TPARA requirements
  */
 #if ENABLED(AXEL_TPARA) && !ALL(HOME_Z_FIRST, HOME_Y_BEFORE_X)
@@ -1485,7 +1563,7 @@ static_assert(NUM_SERVOS <= NUM_SERVO_PLUGS, "NUM_SERVOS (or some servo index) i
  * Junction deviation is incompatible with kinematic systems.
  */
 #if HAS_JUNCTION_DEVIATION && IS_KINEMATIC
-  #error "CLASSIC_JERK is required for the kinematics of DELTA, SCARA, POLAR, etc."
+  #error "CLASSIC_JERK is required for the kinematics of DELTA, ROTARY_DELTA, SCARA, POLAR, etc."
 #endif
 
 /**
@@ -2136,7 +2214,7 @@ static_assert(NUM_SERVOS <= NUM_SERVO_PLUGS, "NUM_SERVOS (or some servo index) i
 #if ENABLED(DISABLE_Z) && defined(Z_IDLE_HEIGHT)
   #error "DISABLE_Z is not compatible with Z_IDLE_HEIGHT. (The Z axis must hold its position when unpowered.)"
 #elif defined(Z_CAN_FALL_DOWN) && ANY(DISABLE_X, DISABLE_Y, DISABLE_Z)
-  #error "DISABLE_[XYZ] is not compatible with DELTA or AXEL_TPARA. (The axes may fall when unpowered.)"
+  #error "DISABLE_[XYZ] is not compatible with DELTA, ROTARY_DELTA, or AXEL_TPARA. (The axes may fall when unpowered.)"
 #endif
 
 /**
@@ -3888,8 +3966,8 @@ static_assert(NUM_SERVOS <= NUM_SERVO_PLUGS, "NUM_SERVOS (or some servo index) i
 #undef TMC_MICROSTEP_IS_VALID
 #undef _TMC_MICROSTEP_IS_VALID
 
-#if ENABLED(DELTA) && (ENABLED(STEALTHCHOP_XY) != ENABLED(STEALTHCHOP_Z))
-  #error "STEALTHCHOP_XY and STEALTHCHOP_Z must be the same on DELTA."
+#if ANY(DELTA, ROTARY_DELTA) && (ENABLED(STEALTHCHOP_XY) != ENABLED(STEALTHCHOP_Z))
+  #error "STEALTHCHOP_XY and STEALTHCHOP_Z must be the same on DELTA and ROTARY_DELTA."
 #endif
 
 // H-Bot kinematic axes can't use homing phases
@@ -4128,8 +4206,10 @@ static_assert(NUM_SERVOS <= NUM_SERVO_PLUGS, "NUM_SERVOS (or some servo index) i
 
   #endif // !SPI_ENDSTOPS
 
-  #if ENABLED(DELTA) && !ALL(STEALTHCHOP_XY, STEALTHCHOP_Z)
-    #error "SENSORLESS_HOMING on DELTA currently requires STEALTHCHOP_XY and STEALTHCHOP_Z."
+  #if ANY(DELTA, ROTARY_DELTA) && !ALL(STEALTHCHOP_XY, STEALTHCHOP_Z)
+    #error "SENSORLESS_HOMING on DELTA or ROTARY_DELTA currently requires STEALTHCHOP_XY and STEALTHCHOP_Z."
+  #elif ENABLED(ROTARY_DELTA) && !(X_SENSORLESS && Y_SENSORLESS && Z_SENSORLESS)
+    #error "SENSORLESS_HOMING on ROTARY_DELTA requires StallGuard on all three arm drivers."
   #elif ENDSTOP_NOISE_THRESHOLD
     #error "SENSORLESS_HOMING is incompatible with ENDSTOP_NOISE_THRESHOLD."
   #elif !(X_SENSORLESS || Y_SENSORLESS || Z_SENSORLESS || I_SENSORLESS || J_SENSORLESS || K_SENSORLESS || U_SENSORLESS || V_SENSORLESS || W_SENSORLESS)
@@ -5167,6 +5247,8 @@ static_assert(_PLUS_TEST(3), "DEFAULT_MAX_ACCELERATION values must be positive."
       static_assert(SHAPING_FREQ_X == SHAPING_FREQ_Y && SHAPING_FREQ_Y == SHAPING_FREQ_Z, "SHAPING_FREQ_X, SHAPING_FREQ_Y and SHAPING_FREQ_Z must be the same for DELTA.");
       static_assert(SHAPING_ZETA_X == SHAPING_ZETA_Y && SHAPING_ZETA_Y == SHAPING_ZETA_Z, "SHAPING_ZETA_X, SHAPING_ZETA_Y and SHAPING_ZETA_Z must be the same for DELTA.");
     #endif
+  #elif ENABLED(ROTARY_DELTA)
+    #error "Input Shaping is not compatible with ROTARY_DELTA kinematics."
   #elif IS_SCARA
     #error "Input Shaping is not compatible with SCARA kinematics."
   #elif ENABLED(AXEL_TPARA)

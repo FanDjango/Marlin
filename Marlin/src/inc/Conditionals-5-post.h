@@ -339,6 +339,18 @@
 #endif
 
 /**
+ * ROTARY_DELTA homes above the bed center. The height comes from the arm geometry.
+ */
+#if ENABLED(ROTARY_DELTA)
+  #ifndef MANUAL_X_HOME_POS
+    #define MANUAL_X_HOME_POS 0
+  #endif
+  #ifndef MANUAL_Y_HOME_POS
+    #define MANUAL_Y_HOME_POS 0
+  #endif
+#endif
+
+/**
  * Set the home position based on settings or manual overrides
  */
 #if HAS_X_AXIS
@@ -435,7 +447,7 @@
 /**
  * DELTA should ignore Z_SAFE_HOMING and SLOWDOWN
  */
-#if ENABLED(DELTA)
+#if ANY(DELTA, ROTARY_DELTA)
   #undef Z_SAFE_HOMING
 #endif
 
@@ -2506,6 +2518,85 @@
 #if HAS_HEATED_BED && !defined(TEMP_BED_SETTLE_BAND)
   #define TEMP_BED_SETTLE_BAND TEMP_BED_HYSTERESIS
 #endif
+#if ENABLED(BED_ZONES)
+  #if !HAS_HEATED_BED
+    #error "BED_ZONES requires a heated bed (TEMP_SENSOR_BED)."
+  #endif
+  #if !defined(BED_ZONES_COUNT) || BED_ZONES_COUNT < 1 || BED_ZONES_COUNT > 16
+    #error "BED_ZONES_COUNT must be between 1 and 16."
+  #endif
+  #if BED_ZONES_COUNT > 1
+    #define HAS_BED_ZONES 1
+  #endif
+#endif
+
+// Bed zone sensor types — zones 1-15 default to TEMP_SENSOR_BED if not user-defined.
+// Zone 0 always uses TEMP_SENSOR_BED directly. These are used by ANY_THERMISTOR_IS
+// (Conditionals-4-adv.h) at thermistors.h parse time to pull in the right temp tables.
+#if ENABLED(BED_ZONES)
+  #ifndef BED_ZONE_SENSOR_TYPE_1
+    #define BED_ZONE_SENSOR_TYPE_1  TEMP_SENSOR_BED
+  #endif
+  #ifndef BED_ZONE_SENSOR_TYPE_2
+    #define BED_ZONE_SENSOR_TYPE_2  TEMP_SENSOR_BED
+  #endif
+  #ifndef BED_ZONE_SENSOR_TYPE_3
+    #define BED_ZONE_SENSOR_TYPE_3  TEMP_SENSOR_BED
+  #endif
+  #ifndef BED_ZONE_SENSOR_TYPE_4
+    #define BED_ZONE_SENSOR_TYPE_4  TEMP_SENSOR_BED
+  #endif
+  #ifndef BED_ZONE_SENSOR_TYPE_5
+    #define BED_ZONE_SENSOR_TYPE_5  TEMP_SENSOR_BED
+  #endif
+  #ifndef BED_ZONE_SENSOR_TYPE_6
+    #define BED_ZONE_SENSOR_TYPE_6  TEMP_SENSOR_BED
+  #endif
+  #ifndef BED_ZONE_SENSOR_TYPE_7
+    #define BED_ZONE_SENSOR_TYPE_7  TEMP_SENSOR_BED
+  #endif
+  #ifndef BED_ZONE_SENSOR_TYPE_8
+    #define BED_ZONE_SENSOR_TYPE_8  TEMP_SENSOR_BED
+  #endif
+  #ifndef BED_ZONE_SENSOR_TYPE_9
+    #define BED_ZONE_SENSOR_TYPE_9  TEMP_SENSOR_BED
+  #endif
+  #ifndef BED_ZONE_SENSOR_TYPE_10
+    #define BED_ZONE_SENSOR_TYPE_10 TEMP_SENSOR_BED
+  #endif
+  #ifndef BED_ZONE_SENSOR_TYPE_11
+    #define BED_ZONE_SENSOR_TYPE_11 TEMP_SENSOR_BED
+  #endif
+  #ifndef BED_ZONE_SENSOR_TYPE_12
+    #define BED_ZONE_SENSOR_TYPE_12 TEMP_SENSOR_BED
+  #endif
+  #ifndef BED_ZONE_SENSOR_TYPE_13
+    #define BED_ZONE_SENSOR_TYPE_13 TEMP_SENSOR_BED
+  #endif
+  #ifndef BED_ZONE_SENSOR_TYPE_14
+    #define BED_ZONE_SENSOR_TYPE_14 TEMP_SENSOR_BED
+  #endif
+  #ifndef BED_ZONE_SENSOR_TYPE_15
+    #define BED_ZONE_SENSOR_TYPE_15 TEMP_SENSOR_BED
+  #endif
+#else
+  // When BED_ZONES is disabled, use 0 (no thermistor) so ANY_THERMISTOR_IS checks are harmless.
+  #define BED_ZONE_SENSOR_TYPE_1  0
+  #define BED_ZONE_SENSOR_TYPE_2  0
+  #define BED_ZONE_SENSOR_TYPE_3  0
+  #define BED_ZONE_SENSOR_TYPE_4  0
+  #define BED_ZONE_SENSOR_TYPE_5  0
+  #define BED_ZONE_SENSOR_TYPE_6  0
+  #define BED_ZONE_SENSOR_TYPE_7  0
+  #define BED_ZONE_SENSOR_TYPE_8  0
+  #define BED_ZONE_SENSOR_TYPE_9  0
+  #define BED_ZONE_SENSOR_TYPE_10 0
+  #define BED_ZONE_SENSOR_TYPE_11 0
+  #define BED_ZONE_SENSOR_TYPE_12 0
+  #define BED_ZONE_SENSOR_TYPE_13 0
+  #define BED_ZONE_SENSOR_TYPE_14 0
+  #define BED_ZONE_SENSOR_TYPE_15 0
+#endif
 #if TEMP_SENSOR(CHAMBER)
   #define HAS_TEMP_CHAMBER 1
 #endif
@@ -3320,7 +3411,7 @@
 #if ANY(ADVANCED_PAUSE_FEATURE, PROBING_HEATERS_OFF)
   #define HEATER_IDLE_HANDLER 1
 #endif
-#if ENABLED(DELTA)
+#if ANY(DELTA, ROTARY_DELTA)
   #undef PROBING_STEPPERS_OFF
 #endif
 #if HAS_BED_PROBE && (ANY(PROBING_HEATERS_OFF, PROBING_STEPPERS_OFF, PROBING_ESTEPPERS_OFF, PROBING_FANS_OFF) || DELAY_BEFORE_PROBING > 0)
@@ -3407,6 +3498,10 @@
 #endif
 #ifndef PROBING_MARGIN_BACK
   #define PROBING_MARGIN_BACK 0
+#endif
+
+#if ENABLED(ROTARY_DELTA) && !defined(ROTARY_DELTA_ANGLE_TRIM)
+  #define ROTARY_DELTA_ANGLE_TRIM { 0, 0, 0 }
 #endif
 
 #if ENABLED(DELTA)
